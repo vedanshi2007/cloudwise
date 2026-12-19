@@ -1,0 +1,61 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 842 595] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>
+endobj
+6 0 obj
+<< /Length 2206 >>
+stream
+0.03 0.05 0.09 rg 0 0 842 595 re f
+1 1 1 rg BT /F2 22 Tf 42 548 Td (CLOUDWISE | TECHNICAL ARCHITECTURE) Tj ET
+0.68 0.63 1 rg BT /F1 10 Tf 42 528 Td (ABES Cloud service-model and cost advisor - simulated pricing only) Tj ET
+0.12 0.17 0.28 rg 42 340 160 115 re f 0.65 0.60 1 RG 42 340 160 115 re S
+0.15 0.24 0.30 rg 245 340 170 115 re f 0.55 0.75 0.82 RG 245 340 170 115 re S
+0.25 0.20 0.38 rg 465 340 160 115 re f 0.70 0.62 1 RG 465 340 160 115 re S
+0.16 0.28 0.25 rg 675 340 130 115 re f 0.50 0.78 0.67 RG 675 340 130 115 re S
+1 1 1 rg BT /F2 11 Tf 70 425 Td (STUDENT BROWSER) Tj ET
+BT /F1 9 Tf 64 400 Td (Next.js + React UI) Tj 0 -15 Td (Workload form and charts) Tj 0 -15 Td (Shareable scenario viewer) Tj ET
+BT /F2 11 Tf 275 425 Td (VERCEL / NEXT.JS) Tj ET
+BT /F1 9 Tf 277 400 Td (Serverless API routes) Tj 0 -15 Td (/api/estimate and /health) Tj 0 -15 Td (/api/scenarios) Tj ET
+BT /F2 11 Tf 492 425 Td (CLOUDWISE ENGINE) Tj ET
+BT /F1 9 Tf 493 400 Td (Recommendations) Tj 0 -15 Td (Cost comparison) Tj 0 -15 Td (Elasticity simulator) Tj ET
+BT /F2 11 Tf 699 425 Td (NEON POSTGRES) Tj ET
+BT /F1 9 Tf 700 400 Td (Saved scenarios) Tj 0 -15 Td (JSONB records) Tj 0 -15 Td (Persistent URLs) Tj ET
+0.68 0.63 1 RG 2 w 202 397 m 245 397 l S 237 402 m 245 397 l 237 392 l S
+202 380 m 245 380 l S 237 385 m 245 380 l 237 375 l S
+415 397 m 465 397 l S 457 402 m 465 397 l 457 392 l S
+625 397 m 675 397 l S 667 402 m 675 397 l 667 392 l S
+0.78 0.83 0.91 rg BT /F2 12 Tf 42 290 Td (CLOUD SERVICE CLASSIFICATION) Tj ET
+BT /F1 10 Tf 42 260 Td (Frontend: Vercel-hosted Next.js UI - PaaS, managed application hosting.) Tj
+0 -24 Td (Backend: Next.js serverless Route Handlers - PaaS, managed runtime and elastic request execution.) Tj
+0 -24 Td (Database: Neon Postgres - managed database service / PaaS, persistent scenario storage.) Tj
+0 -24 Td (Compute logic: recommendation, pricing and scaling simulation run in serverless backend code.) Tj
+0 -24 Td (Object storage: not required. Secrets use environment variables; no important state is kept on local disk.) Tj ET
+0.60 0.67 0.77 rg BT /F1 8 Tf 42 35 Td (System parameters: lib/config.ts | Database connection: DATABASE_URL | All ABES Cloud rates are fictional.) Tj ET
+endstream
+endobj
+xref
+0 7
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000251 00000 n 
+0000000321 00000 n 
+0000000396 00000 n 
+trailer
+<< /Size 7 /Root 1 0 R >>
+startxref
+2654
+%%EOF
