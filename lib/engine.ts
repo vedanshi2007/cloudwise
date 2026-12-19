@@ -33,8 +33,17 @@ export function estimateWorkload(input: Workload) {
 
   const requiredPaas = input.traffic.map(v => instances(v, r.paas.capacity));
   const peakPaas = Math.max(...requiredPaas);
-  // Scale-up takes one full hour. The capacity at hour h is based on the demand observed at h-1.
-  const availablePaas = requiredPaas.map((_, i) => i === 0 ? minimumInstances : Math.max(minimumInstances, requiredPaas[i - 1]));
+  // PaaS changes capacity one instance at a time. A requested change becomes active next hour.
+  const availablePaas: number[] = [];
+  let activePaas = minimumInstances;
+  let pendingChange = 0;
+  input.traffic.forEach((requests, hour) => {
+    if (pendingChange !== 0) activePaas = Math.max(minimumInstances, activePaas + pendingChange);
+    pendingChange = 0;
+    availablePaas.push(activePaas);
+    if (requiredPaas[hour] > activePaas) pendingChange = 1;
+    else if (requiredPaas[hour] < activePaas) pendingChange = -1;
+  });
   const breaches = input.traffic.map((v, i) => ({ hour: i, requestsPerSecond: v, availableCapacity: availablePaas[i] * r.paas.capacity * target })).filter(x => x.requestsPerSecond > x.availableCapacity);
   const paasInstanceHours = availablePaas.reduce((sum, n) => sum + n, 0);
   const paasDynamic = paasInstanceHours * r.paas.hourly;
@@ -47,7 +56,7 @@ export function estimateWorkload(input: Workload) {
     { id: "on-demand", name: "On-demand IaaS", compute: money(dynamicIaas * 30), storage, transfer, total: money(dynamicIaas * 30 + storage + transfer), detail: vm.label + " · hourly instance requirement" },
     { id: "reserved", name: "Reserved IaaS", compute: money(reservedIaas), storage, transfer, total: money(reservedIaas + storage + transfer), detail: "40% discount · charged for all 720 hours" },
     { id: "paas", name: "PaaS", compute: money(paasDynamic * 30), storage, transfer, total: money(paasDynamic * 30 + storage + transfer), detail: "₹6/hour · 150 req/s per instance · 1-hour scale-up delay" },
-    { id: "saas", name: "SaaS", compute: money(input.users * r.saasPerUser), storage: 0, transfer: 0, total: money(input.users * r.saasPerUser), detail: "₹150 per user/month · unlimited capacity" },
+    { id: "saas", name: "SaaS", compute: money(input.users * r.saasPerUser), storage, transfer, total: money(input.users * r.saasPerUser + storage + transfer), detail: "₹150 per user/month · unlimited capacity" },
     { id: "on-premise", name: "On-premise", compute: money(r.onPremise.capital / r.onPremise.amortisationMonths + r.onPremise.monthlyUpkeep), storage, transfer, total: money(r.onPremise.capital / r.onPremise.amortisationMonths + r.onPremise.monthlyUpkeep + storage + transfer), detail: "₹2,40,000 amortised over 36 months + ₹3,000 upkeep" }
   ].sort((a, b) => a.total - b.total);
 
