@@ -35,7 +35,7 @@ export function estimateWorkload(input: Workload) {
   const peakPaas = Math.max(...requiredPaas);
   // PaaS changes capacity one instance at a time. A requested change becomes active next hour.
   const availablePaas: number[] = [];
-  let activePaas = minimumInstances;
+  let activePaas: number = minimumInstances;
   let pendingChange = 0;
   input.traffic.forEach((requests, hour) => {
     if (pendingChange !== 0) activePaas = Math.max(minimumInstances, activePaas + pendingChange);
