@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Activity, ArrowRight, BarChart3, BookOpen, Check, ChevronDown, Cloud, CloudCog, Cpu, Database, Download, Gauge, GitCompareArrows, Layers3, Plus, Save, Server, ShieldCheck, Sparkles, Trash2, Users, Wallet } from "lucide-react";
+import { Activity, ArrowRight, BarChart3, BookOpen, Check, ChevronDown, Cloud, CloudCog, Cpu, Database, Download, Gauge, Layers3, Save, ShieldCheck, Sparkles, Wallet } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { TRAFFIC_TEMPLATES } from "@/lib/config";
 
@@ -34,7 +34,6 @@ export default function Home(){
   catch(e){setNotice(e instanceof Error?e.message:"Database unavailable. Add DATABASE_URL to enable cloud saves.");}finally{setBusy(false);}
  }
  useEffect(()=>{calculate();loadScenarios();},[]);
- const trafficRows=useMemo(()=>workload.traffic.map((requests:number,hour:number)=>({hour:String(hour).padStart(2,"0"),requests})),[workload.traffic]);
  const chart=result?.simulator?.hours||[];
  const toggleSelect=(id:string)=>setSelected(s=>s.includes(id)?s.filter(x=>x!==id):s.length<2?[...s,id]:[s[1],id]);
  const chosen=scenarios.filter(s=>selected.includes(s.id));
