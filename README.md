@@ -98,7 +98,7 @@ The application is stateless and its API routes can run as serverless functions.
 
 ## Architecture diagram
 
-See [docs/architecture.md](docs/architecture.md) for the architecture diagram source and service responsibilities.
+See [docs/cloudwise-architecture.pdf](docs/cloudwise-architecture.pdf) for the architecture diagram (PDF). The editable Mermaid source is in [docs/architecture.md](docs/architecture.md).
 
 ## Important links
 
