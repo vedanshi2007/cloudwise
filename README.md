@@ -22,7 +22,7 @@ Instances needed = ceiling(requests per second ÷ (instance capacity × 0.70)), 
 
 - **Frontend:** Next.js App Router and React, deployed on Vercel (PaaS).
 - **Backend:** Next.js Route Handlers / serverless functions on Vercel (PaaS).
-- **Database:** Neon Postgres (managed database service / PaaS) stores saved scenario JSON.
+- **Database:** Neon Postgres Free (managed database service / PaaS) stores saved scenario JSON.
 - **Object storage:** Not required by this problem.
 - **Stateless design:** API requests do not rely on server memory or local disk. Saved scenarios are stored in Neon.
 
@@ -45,12 +45,13 @@ All values are fictional simulation values; no real cloud provider is billed.
 ## Features
 
 1. Workload form with 24 hourly traffic values and workload templates.
-2. Deterministic IaaS/PaaS/SaaS and deployment-model recommendation with explanations.
+2. Deterministic IaaS/PaaS/SaaS and deployment-model recommendation with explanations and a separate decision-rules page.
 3. Monthly cost comparison for on-demand IaaS, reserved IaaS, PaaS, SaaS and on-premise, with compute, storage and transfer separated.
 4. 24-hour elasticity simulation, fixed-peak comparison, over-provisioning waste, savings and SLA breach hours.
 5. Save scenarios to Neon and share them at `/scenario/{id}`.
 6. Load and compare saved scenarios side by side.
 7. JSON REST endpoint: `POST /api/estimate`.
+8. Bonus: on-premise/cloud break-even calculation, reserved-base plus on-demand mixed plan calculation, and browser-based PDF report export using Print → Save as PDF.
 
 ## Setup and API
 
@@ -66,7 +67,8 @@ Set `DATABASE_URL` in `.env.local` to the Neon Postgres connection string. The s
 
 | Method | Endpoint | Purpose |
 |---|---|---|
-| GET | `/api/health` | Mandatory deployment health check |
+| GET | `/health` | Mandatory deployment health check |
+| GET | `/api/health` | API health check |
 | POST | `/api/estimate` | Validate workload and return recommendations, cost breakdown and simulator |
 | GET | `/api/scenarios` | List saved scenarios |
 | POST | `/api/scenarios` | Save a scenario in Neon |
@@ -88,7 +90,7 @@ Example estimate request:
 
 ## Proof of zero cost
 
-Approved free tiers only: Vercel Hobby, Neon Free and GitHub. No card was entered and no paid plan was started. Configure only free plans; stop if a platform asks for payment details.
+The intended deployment uses Vercel Hobby, Neon Free and GitHub. No card was entered and no paid plan was started. This statement must be confirmed by the student before submission. Configure only free plans; stop if a platform asks for payment details.
 
 ## Scaling to 800 users
 
@@ -101,7 +103,7 @@ See [docs/architecture.md](docs/architecture.md) for the architecture diagram so
 ## Important links
 
 - Live demo: Add after deployment.
-- Health endpoint: `/api/health`.
+- Health endpoint: `/health`.
 - GitHub: https://github.com/vedanshi2007/cloudwise
 - Demo video: Add your 2–3 minute unlisted video link.
 
