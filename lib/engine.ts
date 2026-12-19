@@ -10,70 +10,103 @@ export type Workload = {
   dataOnCampus: boolean;
 };
 
-const ceil = (n: number) => Math.ceil(n);
 const money = (n: number) => Math.round(n * 100) / 100;
+const instances = (rps: number, capacity: number) =>
+  Math.max(SYSTEM.minimumInstances, Math.ceil(rps / (capacity * SYSTEM.targetUtilisation)));
 
 export function estimateWorkload(input: Workload) {
+  if (!input || typeof input !== "object") throw new Error("A workload object is required.");
   if (!Number.isInteger(input.users) || input.users < 1 || input.users > 1000000) throw new Error("Users must be between 1 and 1,000,000.");
   if (!Array.isArray(input.traffic) || input.traffic.length !== 24) throw new Error("Traffic curve must contain exactly 24 hourly values.");
   if (input.traffic.some(v => !Number.isFinite(v) || v < 0 || v > 100000)) throw new Error("Each traffic value must be between 0 and 100,000 requests/second.");
   if (!Number.isFinite(input.storageGb) || input.storageGb < 0 || input.storageGb > 1000000) throw new Error("Storage must be between 0 and 1,000,000 GB.");
   if (!Number.isFinite(input.dataOutGb) || input.dataOutGb < 0 || input.dataOutGb > 1000000) throw new Error("Data transfer must be between 0 and 1,000,000 GB.");
+  if (typeof input.needsOsControl !== "boolean" || typeof input.dataOnCampus !== "boolean") throw new Error("OS control and campus data requirements must be true or false.");
 
   const { rateCard: r, targetUtilisation: target, minimumInstances } = SYSTEM;
   const peak = Math.max(...input.traffic);
-  const capacityTarget = peak / target;
-  const vm = capacityTarget <= r.small.capacity ? r.small : capacityTarget <= r.medium.capacity ? r.medium : r.large;
-  const requiredIaas = input.traffic.map(v => Math.max(minimumInstances, ceil(v / (vm.capacity * target))));
+  const vm = peak <= r.small.capacity * target ? r.small : peak <= r.medium.capacity * target ? r.medium : r.large;
+  const requiredIaas = input.traffic.map(v => instances(v, vm.capacity));
   const peakIaas = Math.max(...requiredIaas);
-  const fixedIaas = peakIaas * vm.hourly * 24;
   const dynamicIaas = requiredIaas.reduce((sum, n) => sum + n * vm.hourly, 0);
   const reservedIaas = peakIaas * vm.hourly * SYSTEM.billingHoursPerMonth * (1 - r.reservedDiscount);
 
-  const requiredPaas = input.traffic.map(v => Math.max(minimumInstances, ceil(v / (r.paas.capacity * target))));
-  const actualPaas = requiredPaas.map((_, i) => i === 0 ? minimumInstances : Math.max(minimumInstances, requiredPaas[i - 1]));
-  const breaches = input.traffic.map((v, i) => ({ hour: i, requestsPerSecond: v, availableCapacity: actualPaas[i] * r.paas.capacity * target })).filter(x => x.requestsPerSecond > x.availableCapacity);
-  const paasDynamic = actualPaas.reduce((sum, n) => sum + n * r.paas.hourly, 0);
-  const paasFixed = Math.max(...requiredPaas) * r.paas.hourly * 24;
-  const waste = requiredPaas.reduce((sum, n) => sum + Math.max(0, Math.max(...requiredPaas) - n), 0) /
-    (Math.max(...requiredPaas) * 24) * 100;
+  const requiredPaas = input.traffic.map(v => instances(v, r.paas.capacity));
+  const peakPaas = Math.max(...requiredPaas);
+  // Scale-up takes one full hour. The capacity at hour h is based on the demand observed at h-1.
+  const availablePaas = requiredPaas.map((_, i) => i === 0 ? minimumInstances : Math.max(minimumInstances, requiredPaas[i - 1]));
+  const breaches = input.traffic.map((v, i) => ({ hour: i, requestsPerSecond: v, availableCapacity: availablePaas[i] * r.paas.capacity * target })).filter(x => x.requestsPerSecond > x.availableCapacity);
+  const paasInstanceHours = availablePaas.reduce((sum, n) => sum + n, 0);
+  const paasDynamic = paasInstanceHours * r.paas.hourly;
+  const paasFixed = peakPaas * r.paas.hourly * 24;
+  const waste = peakPaas * 24 > 0 ? Math.max(0, (peakPaas * 24 - requiredPaas.reduce((a,b)=>a+b,0)) / (peakPaas * 24) * 100) : 0;
 
-  const storage = input.storageGb * r.storagePerGb;
-  const transfer = input.dataOutGb * r.transferPerGb;
+  const storage = money(input.storageGb * r.storagePerGb);
+  const transfer = money(input.dataOutGb * r.transferPerGb);
   const costs = [
-    { id: "on-demand", name: "On-demand IaaS", compute: money(dynamicIaas * 30), storage: money(storage), transfer: money(transfer), total: money(dynamicIaas * 30 + storage + transfer), detail: vm.label + " · hourly usage" },
-    { id: "reserved", name: "Reserved IaaS", compute: money(reservedIaas), storage: money(storage), transfer: money(transfer), total: money(reservedIaas + storage + transfer), detail: "40% discount · 720 committed hours" },
-    { id: "paas", name: "PaaS", compute: money(paasDynamic * 30), storage: money(storage), transfer: money(transfer), total: money(paasDynamic * 30 + storage + transfer), detail: "₹6/hour · 150 req/s per instance" },
-    { id: "saas", name: "SaaS", compute: money(input.users * r.saasPerUser), storage: money(storage), transfer: money(transfer), total: money(input.users * r.saasPerUser + storage + transfer), detail: "₹150 per user/month" },
-    { id: "on-premise", name: "On-premise", compute: money(r.onPremise.capital / r.onPremise.amortisationMonths + r.onPremise.monthlyUpkeep), storage: money(storage), transfer: money(transfer), total: money(r.onPremise.capital / r.onPremise.amortisationMonths + r.onPremise.monthlyUpkeep + storage + transfer), detail: "Capital amortised over 36 months + upkeep" }
+    { id: "on-demand", name: "On-demand IaaS", compute: money(dynamicIaas * 30), storage, transfer, total: money(dynamicIaas * 30 + storage + transfer), detail: vm.label + " · hourly instance requirement" },
+    { id: "reserved", name: "Reserved IaaS", compute: money(reservedIaas), storage, transfer, total: money(reservedIaas + storage + transfer), detail: "40% discount · charged for all 720 hours" },
+    { id: "paas", name: "PaaS", compute: money(paasDynamic * 30), storage, transfer, total: money(paasDynamic * 30 + storage + transfer), detail: "₹6/hour · 150 req/s per instance · 1-hour scale-up delay" },
+    { id: "saas", name: "SaaS", compute: money(input.users * r.saasPerUser), storage: 0, transfer: 0, total: money(input.users * r.saasPerUser), detail: "₹150 per user/month · unlimited capacity" },
+    { id: "on-premise", name: "On-premise", compute: money(r.onPremise.capital / r.onPremise.amortisationMonths + r.onPremise.monthlyUpkeep), storage, transfer, total: money(r.onPremise.capital / r.onPremise.amortisationMonths + r.onPremise.monthlyUpkeep + storage + transfer), detail: "₹2,40,000 amortised over 36 months + ₹3,000 upkeep" }
   ].sort((a, b) => a.total - b.total);
 
-  const serviceModel = input.needsOsControl ? "IaaS" : peak > 150 * target ? "PaaS" : "SaaS";
-  const deploymentModel = input.dataOnCampus ? (peak > 150 * target ? "Hybrid cloud" : "Private cloud") : "Public cloud";
+  const serviceModel = input.needsOsControl ? "IaaS" : peak > r.paas.capacity * target ? "PaaS" : "SaaS";
+  const deploymentModel = input.dataOnCampus ? (peak > r.paas.capacity * target ? "Hybrid cloud" : "Private cloud") : "Public cloud";
   const reasons = [
-    input.needsOsControl ? "OS-level control is required, so infrastructure access is recommended." : "OS-level control is not required, allowing a managed or ready-to-use service.",
-    peak > 150 * target ? "Peak demand exceeds one PaaS instance at 70% target utilisation, so elastic application hosting is suitable." : "The workload fits within a small managed capacity envelope.",
-    input.dataOnCampus ? "The data-residency requirement points to a private or hybrid deployment." : "No campus-only data constraint was selected, so public cloud is the most economical default."
+    input.needsOsControl ? "OS-level control is required, so IaaS provides control over the operating system and virtual machines." : "OS-level control is not required, so a managed PaaS or ready-to-use SaaS option can reduce administration.",
+    peak > r.paas.capacity * target ? "Peak demand exceeds one PaaS instance at 70% target utilisation, so elastic application hosting is suitable." : "Peak demand fits within one PaaS instance at the 70% target utilisation threshold; a ready-to-use SaaS option is also viable.",
+    input.dataOnCampus ? "Data must stay on campus, so a private or hybrid deployment is recommended." : "No campus-only data constraint was selected, so public cloud is a practical default."
   ];
 
   const simulator = input.traffic.map((requests, hour) => ({
     hour: String(hour).padStart(2, "0") + ":00",
     requests,
     required: requiredPaas[hour],
-    available: actualPaas[hour],
-    fixed: Math.max(...requiredPaas),
-    breach: actualPaas[hour] * r.paas.capacity * target < requests
+    available: availablePaas[hour],
+    fixed: peakPaas,
+    breach: availablePaas[hour] * r.paas.capacity * target < requests
   }));
-  const scaledCost = paasDynamic * 30;
-  const fixedCost = paasFixed * 30;
-  const saved = Math.max(0, fixedCost - scaledCost);
+  const fixedMonthlyCost = paasFixed * 30;
+  const scaledMonthlyCost = paasDynamic * 30;
+  const mixed = mixedPlan(input.traffic);
+  const breakEven = breakEvenAnalysis();
 
   return {
     input,
     recommendation: { serviceModel, deploymentModel, reasons },
     selectedVm: { ...vm },
     costs,
-    simulator: { hours: simulator, overProvisioningWastePercent: money(waste), monthlySavingsVsFixed: money(saved), slaBreachHours: breaches.map(x => x.hour), fixedMonthlyCost: money(fixedCost), scaledMonthlyCost: money(scaledCost) },
-    summary: { peakRequestsPerSecond: peak, peakIaasInstances: peakIaas, peakPaasInstances: Math.max(...requiredPaas), cheapest: costs[0].name, cheapestMonthlyCost: costs[0].total }
+    simulator: {
+      hours: simulator,
+      overProvisioningWastePercent: money(waste),
+      monthlySavingsVsFixed: money(Math.max(0, fixedMonthlyCost - scaledMonthlyCost)),
+      slaBreachHours: breaches.map(x => x.hour),
+      fixedMonthlyCost: money(fixedMonthlyCost),
+      scaledMonthlyCost: money(scaledMonthlyCost)
+    },
+    bonus: { mixedPlan: mixed, breakEven },
+    summary: { peakRequestsPerSecond: peak, peakIaasInstances: peakIaas, peakPaasInstances: peakPaas, cheapest: costs[0].name, cheapestMonthlyCost: costs[0].total }
   };
+}
+
+export function mixedPlan(traffic: number[]) {
+  const capacity = SYSTEM.rateCard.medium.capacity;
+  const hourlyCounts = traffic.map(v => instances(v, capacity));
+  const base = Math.min(...hourlyCounts);
+  const reservedMonthly = base * SYSTEM.rateCard.medium.hourly * (1 - SYSTEM.rateCard.reservedDiscount) * SYSTEM.billingHoursPerMonth;
+  const peakHours = hourlyCounts.reduce((sum, count) => sum + Math.max(0, count - base), 0);
+  const onDemandMonthly = peakHours * 30 * SYSTEM.rateCard.medium.hourly;
+  return { reservedInstances: base, reservedCost: money(reservedMonthly), onDemandPeakInstanceHours: peakHours * 30, onDemandCost: money(onDemandMonthly), total: money(reservedMonthly + onDemandMonthly) };
+}
+
+export function breakEvenAnalysis() {
+  const cloudMonthly = SYSTEM.rateCard.large.hourly * SYSTEM.billingHoursPerMonth * (1 - SYSTEM.rateCard.reservedDiscount);
+  const onPremMonthly = SYSTEM.rateCard.onPremise.capital / SYSTEM.rateCard.onPremise.amortisationMonths + SYSTEM.rateCard.onPremise.monthlyUpkeep;
+  const rows = Array.from({ length: 60 }, (_, i) => ({
+    month: i + 1,
+    cloudCumulative: money(cloudMonthly * (i + 1)),
+    onPremCumulative: money(SYSTEM.rateCard.onPremise.capital + onPremMonthly * (i + 1))
+  }));
+  return { rows, month: rows.find(row => row.onPremCumulative <= row.cloudCumulative)?.month ?? null, cloudMonthly: money(cloudMonthly), onPremMonthly: money(onPremMonthly) };
 }
