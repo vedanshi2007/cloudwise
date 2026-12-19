@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Activity, ArrowRight, BarChart3, BookOpen, Check, ChevronDown, Cloud, CloudCog, Cpu, Database, Download, Gauge, Layers3, Save, ShieldCheck, Sparkles, Wallet } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { TRAFFIC_TEMPLATES } from "@/lib/config";
