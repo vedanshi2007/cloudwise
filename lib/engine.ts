@@ -33,7 +33,6 @@ export function estimateWorkload(input: Workload) {
 
   const requiredPaas = input.traffic.map(v => instances(v, r.paas.capacity));
   const peakPaas = Math.max(...requiredPaas);
-  // PaaS changes capacity one instance at a time. A requested change becomes active next hour.
   const availablePaas: number[] = [];
   let activePaas: number = minimumInstances;
   let pendingChange = 0;
@@ -99,23 +98,40 @@ export function estimateWorkload(input: Workload) {
   };
 }
 
+// Searches every VM size and every possible reserved base count, then chooses
+// the lowest monthly compute cost. Peak demand above the reserved base is on-demand.
 export function mixedPlan(traffic: number[]) {
-  const capacity = SYSTEM.rateCard.medium.capacity;
-  const hourlyCounts = traffic.map(v => instances(v, capacity));
-  const base = Math.min(...hourlyCounts);
-  const reservedMonthly = base * SYSTEM.rateCard.medium.hourly * (1 - SYSTEM.rateCard.reservedDiscount) * SYSTEM.billingHoursPerMonth;
-  const peakHours = hourlyCounts.reduce((sum, count) => sum + Math.max(0, count - base), 0);
-  const onDemandMonthly = peakHours * 30 * SYSTEM.rateCard.medium.hourly;
-  return { reservedInstances: base, reservedCost: money(reservedMonthly), onDemandPeakInstanceHours: peakHours * 30, onDemandCost: money(onDemandMonthly), total: money(reservedMonthly + onDemandMonthly) };
+  const candidates = [
+    { label: SYSTEM.rateCard.small.label, hourly: SYSTEM.rateCard.small.hourly, capacity: SYSTEM.rateCard.small.capacity },
+    { label: SYSTEM.rateCard.medium.label, hourly: SYSTEM.rateCard.medium.hourly, capacity: SYSTEM.rateCard.medium.capacity },
+    { label: SYSTEM.rateCard.large.label, hourly: SYSTEM.rateCard.large.hourly, capacity: SYSTEM.rateCard.large.capacity }
+  ];
+  let best: { vm: string; reservedInstances: number; reservedCost: number; onDemandPeakInstanceHours: number; onDemandCost: number; total: number } | null = null;
+  for (const vm of candidates) {
+    const hourlyCounts = traffic.map(v => instances(v, vm.capacity));
+    const peakCount = Math.max(...hourlyCounts);
+    for (let reserved = 0; reserved <= peakCount; reserved++) {
+      const reservedCost = reserved * vm.hourly * SYSTEM.billingHoursPerMonth * (1 - SYSTEM.rateCard.reservedDiscount);
+      const peakInstanceHours = hourlyCounts.reduce((sum, count) => sum + Math.max(0, count - reserved), 0) * SYSTEM.daysPerMonth;
+      const onDemandCost = peakInstanceHours * vm.hourly;
+      const total = reservedCost + onDemandCost;
+      if (!best || total < best.total) {
+        best = { vm: vm.label, reservedInstances: reserved, reservedCost: money(reservedCost), onDemandPeakInstanceHours: peakInstanceHours, onDemandCost: money(onDemandCost), total: money(total) };
+      }
+    }
+  }
+  return best!;
 }
 
 export function breakEvenAnalysis() {
-  const cloudMonthly = SYSTEM.rateCard.large.hourly * SYSTEM.billingHoursPerMonth * (1 - SYSTEM.rateCard.reservedDiscount);
+  // Compare one always-on large on-demand VM with the on-premise alternative.
+  // This is a transparent reference baseline, not a workload-specific cloud bill.
+  const cloudMonthly = SYSTEM.rateCard.large.hourly * SYSTEM.billingHoursPerMonth;
   const onPremMonthly = SYSTEM.rateCard.onPremise.capital / SYSTEM.rateCard.onPremise.amortisationMonths + SYSTEM.rateCard.onPremise.monthlyUpkeep;
-  const rows = Array.from({ length: 60 }, (_, i) => ({
+  const rows = Array.from({ length: 180 }, (_, i) => ({
     month: i + 1,
     cloudCumulative: money(cloudMonthly * (i + 1)),
     onPremCumulative: money(SYSTEM.rateCard.onPremise.capital + onPremMonthly * (i + 1))
   }));
-  return { rows, month: rows.find(row => row.onPremCumulative <= row.cloudCumulative)?.month ?? null, cloudMonthly: money(cloudMonthly), onPremMonthly: money(onPremMonthly) };
+  return { rows, month: rows.find(row => row.onPremCumulative <= row.cloudCumulative)?.month ?? null, cloudMonthly: money(cloudMonthly), onPremMonthly: money(onPremMonthly), baseline: "One large IaaS VM running continuously at on-demand rate" };
 }
